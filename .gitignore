@@ -1,0 +1,29 @@
+# Runtime workspaces (created by orchestrator). One glob for every shape the
+# task configs use -- workspaces/, workspaces_<tag>/, workspace_<tag>/ -- since
+# a run directory that slips past this is a multi-gigabyte accident.
+tasks/*/workspace*/
+# Agent baseline run outputs.
+tasks/*/baseline/runs/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual environments
+.venv/
+venv/
+
+# IDE
+.cursor/
+.vscode/
+
+# OS
+.DS_Store
+
+# Release tarballs
+dist/
+
+# SonarScanner cache and analysis output
+.sonar/
+.scannerwork/

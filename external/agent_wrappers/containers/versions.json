@@ -1,0 +1,18 @@
+{
+  "claude": "2.1.322",
+  "codex": "0.167.0",
+  "node": "22.23.2",
+  "mcp": "1.30.0",
+  "node_base": "node:22.23.2-bookworm-slim@sha256:48e4b67d85f87bd551df43704e24d252f56cc5f8e9718841aace50f19948f0f9",
+  "cpu_base": "ubuntu:24.04@sha256:534baea6a22c03a63003dbc8dbe78fe34bc0d7e595d9a9dc9834884ff530eb55",
+  "gpu_base": "nvcr.io/nvidia/cuda:13.3.0-devel-ubuntu24.04@sha256:ef2203909e80b8b976cfc672f7e2ae2b00bc0e25c404ee86d89e10a3802f1c52",
+  "cuda": "13.3.0",
+  "nsight_systems_package": "nsight-systems-cli-2026.3.1",
+  "nsight_systems_version": "2026.3.1.157-263138048394v0",
+  "nsight_systems_url_arm64": "https://developer.nvidia.com/downloads/assets/tools/secure/nsight-systems/2026_3/nsight-systems-cli-2026.3.1_2026.3.1.157-1_arm64.deb",
+  "nsight_systems_sha256_arm64": "58d561685db4e7d2693e64550639ef8fd16d2ca344160b135b7538ff20cc5669",
+  "nsight_systems_url_amd64": "https://developer.nvidia.com/downloads/assets/tools/secure/nsight-systems/2026_3/NsightSystems-linux-cli-public-2026.3.1.157-3804839.deb",
+  "nsight_systems_sha256_amd64": "3eb87ec08e5f8b8f153537847747bd5cfabb51b9c8793873b26a3c55dc813ad1",
+  "nsight_compute_package": "nsight-compute-2026.2.0",
+  "nsight_compute_version": "2026.2.0.7-1"
+}

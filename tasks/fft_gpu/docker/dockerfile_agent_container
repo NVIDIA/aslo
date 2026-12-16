@@ -1,0 +1,75 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Base image: the CUDA devel image the ACAR 26.2 devel container is built from
+# (CONTAINER_CUDA_IMAGE in cuPHY-CP/container/versions.sh), so the toolkit
+# (CUDA 13.3), host compiler (gcc 13), Ubuntu (24.04) and Nsight Compute
+# (2026.2.0, shipped in the base) match that container. Pinned by digest so a
+# re-pushed tag cannot silently move the toolchain. The same pinned base is used
+# by tasks/fft_cpu/docker/dockerfile_agent_container and
+# post_processing/Dockerfile; keep them in sync.
+FROM nvcr.io/nvidia/cuda:13.3.0-devel-ubuntu24.04@sha256:ef2203909e80b8b976cfc672f7e2ae2b00bc0e25c404ee86d89e10a3802f1c52
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Nsight Systems 2026.3.1 CLI: the same package the ACAR 26.2 devel image
+# installs (cuPHY-CP/container/aerial_build_devel_recipe.py). The CUDA apt repo
+# does not carry 2026.3.1. Checksummed so a re-published .deb cannot silently
+# move the profiler.
+RUN apt-get update && apt-get install -y \
+    python3 \
+    python3-pip \
+    curl \
+    git \
+    ripgrep \
+    sudo \
+    && case "$(dpkg --print-architecture)" in \
+        arm64) NSYS_DEB=nsight-systems-cli-2026.3.1_2026.3.1.157-1_arm64.deb \
+               NSYS_SHA256=58d561685db4e7d2693e64550639ef8fd16d2ca344160b135b7538ff20cc5669 ;; \
+        amd64) NSYS_DEB=NsightSystems-linux-cli-public-2026.3.1.157-3804839.deb \
+               NSYS_SHA256=3eb87ec08e5f8b8f153537847747bd5cfabb51b9c8793873b26a3c55dc813ad1 ;; \
+        *) echo "Unsupported architecture: $(dpkg --print-architecture)" >&2; exit 1 ;; \
+    esac \
+    && curl -fsSL -o /tmp/nsys.deb \
+        "https://developer.nvidia.com/downloads/assets/tools/secure/nsight-systems/2026_3/$NSYS_DEB" \
+    && echo "$NSYS_SHA256  /tmp/nsys.deb" | sha256sum -c - \
+    && apt-get install -y /tmp/nsys.deb \
+    && rm /tmp/nsys.deb \
+    && rm -rf /var/lib/apt/lists/*
+
+# Ubuntu 24.04 marks the system Python as externally managed (PEP 668). The MCP
+# server is launched with the system python3, so install system-wide.
+# Pins match external/agent_wrappers/containers/versions.json.
+RUN pip3 install --break-system-packages "mcp[cli]==1.30.0"
+
+# Install Node, then Claude Code + Codex for in-container worker execution,
+# with auto-updates off so the pinned versions stay put. The Node tarball is
+# checksummed (values from nodejs.org/dist/v22.23.2/SHASUMS256.txt) so a
+# tampered or re-published download fails the build.
+# Pins match external/agent_wrappers/containers/versions.json.
+ENV DISABLE_AUTOUPDATER=1 \
+    DISABLE_UPDATES=1
+RUN case "$(dpkg --print-architecture)" in \
+        arm64) NODE_TARBALL=node-v22.23.2-linux-arm64.tar.gz \
+               NODE_SHA256=013b59cfd2819703a6f4a14ab891fc46fc2a4e3f5bcd92de3fb4929b43e35b30 ;; \
+        amd64) NODE_TARBALL=node-v22.23.2-linux-x64.tar.gz \
+               NODE_SHA256=b294a556e639d64338823920e5866c21c02741742d2e1529ee1a225c1ec9252a ;; \
+        *) echo "Unsupported architecture: $(dpkg --print-architecture)" >&2; exit 1 ;; \
+    esac \
+    && curl -fsSL -o /tmp/node.tar.gz "https://nodejs.org/dist/v22.23.2/$NODE_TARBALL" \
+    && echo "$NODE_SHA256  /tmp/node.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/node.tar.gz -C /usr/local --strip-components=1 --no-same-owner \
+    && rm /tmp/node.tar.gz \
+    && npm install -g @anthropic-ai/claude-code@2.1.322 @openai/codex@0.167.0

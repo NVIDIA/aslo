@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+ARG NODE_BASE
+ARG CPU_BASE
+FROM ${NODE_BASE} AS node
+FROM ${CPU_BASE}
+# The official Node release binary needs glibc >= 2.28, which the base provides.
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+ARG MCP_VERSION
+COPY install-common.sh /tmp/install-common.sh
+RUN sh /tmp/install-common.sh && rm /tmp/install-common.sh
+ENV PATH="/opt/test-python/bin:${PATH}" \
+    DISABLE_AUTOUPDATER=1 \
+    DISABLE_UPDATES=1
+COPY install-clis.sh /tmp/install-clis.sh
+ARG CLAUDE_VERSION
+ARG CODEX_VERSION
+RUN sh /tmp/install-clis.sh && rm /tmp/install-clis.sh
+COPY probe.py /opt/container-probe.py
+WORKDIR /workspace

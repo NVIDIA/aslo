@@ -1,0 +1,48 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-wrappers"
+version = "0.2.0"
+description = "Unified interface for running Claude Code and Codex CLI agents"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+# The library is stdlib-only. It never imports mcp: an MCP server script is
+# copied into the agent's workdir and spawned by the backend CLI as a separate
+# `python3` subprocess, so mcp is a dependency of that script, not of this
+# package. Only the examples and tests import it -- see the extras below.
+dependencies = []
+
+[project.optional-dependencies]
+mcp = [
+    "mcp[cli]>=1.9,<2",
+]
+test = [
+    "pytest",
+    "mcp[cli]>=1.9,<2",
+]
+
+[tool.setuptools.packages.find]
+include = ["agent_wrappers*"]
+
+# The bundled provider registry. Without this a non-editable install ships the
+# code that looks providers up and none of the files it looks up, so every
+# gateway config fails with "Unknown provider" only when installed for real.
+[tool.setuptools.package-data]
+agent_wrappers = ["providers/*.json"]

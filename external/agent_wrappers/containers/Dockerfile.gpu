@@ -1,0 +1,68 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+ARG NODE_BASE
+ARG GPU_BASE
+FROM ${NODE_BASE} AS node
+FROM ${GPU_BASE}
+# The official Node release binary needs glibc >= 2.28, which the base provides.
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+ARG NSIGHT_SYSTEMS_PACKAGE
+ARG NSIGHT_SYSTEMS_VERSION
+ARG NSIGHT_SYSTEMS_URL_ARM64
+ARG NSIGHT_SYSTEMS_SHA256_ARM64
+ARG NSIGHT_SYSTEMS_URL_AMD64
+ARG NSIGHT_SYSTEMS_SHA256_AMD64
+ARG NSIGHT_COMPUTE_PACKAGE
+ARG NSIGHT_COMPUTE_VERSION
+# Nsight Systems comes from its checksummed standalone .deb for this
+# architecture; Nsight Compute from the CUDA apt repository.
+RUN set -eu; \
+    arch="$(dpkg --print-architecture)"; \
+    case "$arch" in \
+        arm64) url="$NSIGHT_SYSTEMS_URL_ARM64"; sha256="$NSIGHT_SYSTEMS_SHA256_ARM64" ;; \
+        amd64) url="$NSIGHT_SYSTEMS_URL_AMD64"; sha256="$NSIGHT_SYSTEMS_SHA256_AMD64" ;; \
+        *) echo "No Nsight Systems .deb pinned for $arch" >&2; exit 1 ;; \
+    esac; \
+    export DEBIAN_FRONTEND=noninteractive; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends ca-certificates curl; \
+    curl -fsSL --retry 3 -o /tmp/nsight-systems.deb "$url"; \
+    echo "$sha256  /tmp/nsight-systems.deb" | sha256sum -c -; \
+    apt-get install -y --no-install-recommends /tmp/nsight-systems.deb \
+        "${NSIGHT_COMPUTE_PACKAGE}=${NSIGHT_COMPUTE_VERSION}"; \
+    installed="$(dpkg-query -W -f='${Version}' "$NSIGHT_SYSTEMS_PACKAGE" 2>/dev/null || true)"; \
+    if [ "$installed" != "$NSIGHT_SYSTEMS_VERSION" ]; then \
+        echo "Nsight Systems .deb installed '$NSIGHT_SYSTEMS_PACKAGE=$installed'," \
+             "expected $NSIGHT_SYSTEMS_VERSION" >&2; \
+        exit 1; \
+    fi; \
+    rm /tmp/nsight-systems.deb; \
+    rm -rf /var/lib/apt/lists/*
+ARG MCP_VERSION
+COPY install-common.sh /tmp/install-common.sh
+RUN sh /tmp/install-common.sh && rm /tmp/install-common.sh
+ENV PATH="/opt/test-python/bin:${PATH}" \
+    DISABLE_AUTOUPDATER=1 \
+    DISABLE_UPDATES=1
+COPY install-clis.sh /tmp/install-clis.sh
+ARG CLAUDE_VERSION
+ARG CODEX_VERSION
+RUN sh /tmp/install-clis.sh && rm /tmp/install-clis.sh
+COPY probe.py /opt/container-probe.py
+WORKDIR /workspace

@@ -1,0 +1,14 @@
+{
+  "base_url": "https://llm-gateway.example.com",
+  "api_key_env": "PROVIDER_API_KEY",
+  "wire_api": "responses",
+  "models": {
+    "claude-opus-5-5": {"route": "anthropic/claude-opus-5-5", "context_window": 200000, "backend": "claude"},
+    "claude-opus-5-5-1m": {"route": "anthropic/claude-opus-5-5[1m]", "context_window": 1000000, "backend": "claude"},
+
+    "gpt-6-astra": {"route": "openai/gpt-6-astra", "context_window": 400000, "backend": "codex", "efforts": ["low", "medium", "high", "xhigh"]},
+
+    "open-model-claude": {"route": "example-org/open-model", "context_window": 262144, "backend": "claude", "efforts": ["low", "high"]},
+    "open-model-codex": {"route": "example-org/open-model", "context_window": 262144, "backend": "codex", "efforts": ["none", "low", "high"]}
+  }
+}

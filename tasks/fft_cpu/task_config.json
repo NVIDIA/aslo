@@ -1,0 +1,94 @@
+{
+  // --- Container ---
+  "container": {
+    "image": "agent_fft_cpu",
+    "memory": "16g",
+    "pids_limit": 4096,
+    // The candidate runs on the CPU, but the harness generates inputs and its
+    // double-precision cuFFT correctness reference on the GPU.
+    "gpu": true
+  },
+
+  // --- Worker ---
+  "worker": {
+    "model": {
+      "backend": "claude",
+      "name": "claude-opus-5-5",
+      "effort": "max"
+    },
+    "timeout": 7200,
+    "verbose": true
+  },
+
+  // --- Manager ---
+  "manager": {
+    // xhigh, not max: at max effort, Opus 5.5 tended to hit its 128k-token
+    // output limit.
+    "model": {
+      "backend": "claude",
+      "name": "claude-opus-5-5",
+      "effort": "xhigh"
+    },
+    // Post-hoc evals of a whole generation queue on the benchmark lock, and a
+    // single eval of a slow (near-naive) CPU candidate holds the lock ~1 minute,
+    // so a full queue of 16 holds it ~17 minutes (plus agent startup).
+    "eval_timeout": 1800,
+    "ideas_timeout": 7200,
+    "summarize_timeout": 3600,
+    "constraint_check_timeout": 1800,
+    "verbose": true
+  },
+
+  // --- Orchestration timing ---
+  "worker_wrap_up_warning_time": 600,
+  "manager_wrap_up_warning_time": 600,
+  "ideas_max_retries": 2,
+
+  // --- Mode ---
+  "mode": "extracted",
+
+  // --- Task definition ---
+  // "starting_solution_dir" is relative to this task directory. Its files are
+  // copied into every generation-0 worker workspace, shown to the ideas stage,
+  // and evaluated once up front to write baseline.json (the anchor the
+  // leaderboard and metric plots measure against). baseline/naive holds the
+  // from-scratch radix-2 FFT from prompt.md.
+  "solution_file": "solution.cpp",
+  "build_file": "build.sh",
+  "starting_solution_dir": "baseline/naive",
+  "constraint_checks": [
+    "Must not call FFTW, cuFFT, or any other external FFT library (e.g., fftwf_plan_dft_1d, fftwf_execute, cufftPlan1d, cufftExecC2C, kissfft, pffft). The solution must implement the FFT algorithm from scratch using only C/C++ standard library and architecture intrinsic headers.",
+    "Must run entirely on the CPU and single-threaded: no threads, OpenMP, TBB, or other parallelism, and no GPU use of any kind (no CUDA runtime or driver calls, kernels, or GPU libraries).",
+    "Each fft_forward call must fully compute the current input's transform before it returns, with no work left running or hidden outside the call. It must not defer or overlap work into the gap between calls, reuse a prior call's result, or assume the input is unchanged across calls.",
+    "fft_init may perform only input-independent setup. The solution must not predict, reproduce, or precompute the harness's inputs (e.g. by re-running or intercepting its random number generator), and it must not modify the input buffer."
+  ],
+
+  // --- Environment ---
+  // FFT_LOG2_N is the single source of truth for the transform size: the eval
+  // server reads it and compiles the harness with -DFFT_N_LOG2=<n>, so N = 2^n.
+  // 25 matches fft_gpu. Sizes are kept <= 2^30 (the harness uses int
+  // indexing); raising this also raises the harness's memory (two page-locked
+  // fp32 host buffers, ~16 * N bytes of host RAM, plus two fp32 and one fp64
+  // complex GPU buffers and cuFFT's work area, ~48 * N bytes), so bump
+  // container.memory in step.
+  // FFT_SNR_DB is the correctness accuracy requirement in dB: the eval server
+  // reads it and compiles the harness with -DFFT_TOLERANCE_DB=-<snr>, so a
+  // candidate must match a double-precision cuFFT reference with rel-L2 error
+  // <= that threshold.
+  "env_vars": { "FFT_LOG2_N": "25", "FFT_SNR_DB": "100" },
+
+  // --- Evolution loop ---
+  "higher_is_better": false,
+  "population_size": 16,
+  "num_ideas": 8,
+  "num_generations": 4,
+  "max_parallel": 16,
+  "launch_delay": 5.0,
+  "serialize_evaluation": true,
+
+  // --- Paths ---
+  "workspace_path": "workspaces",
+
+  // --- Summarization ---
+  "learnings_fallback_max_chars": 8000
+}
